@@ -1,0 +1,436 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\QField}{\mathbb{Q}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Frob}{\mathrm{F}}
+
+\title{\textbf{Two-Moment Log-Determinant Sandwiches, Fourth-Order Loewner Operator-Mean Enclosures, Maclaurin--Schur Resolvent Bounds, and Rebalanced Perron-Root Brackets}}
+
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+
+\date{December 6, 2026 \quad---\quad Version 2 (\texttt{ARR-2026-5YYY4EJ9RR8XNRWF})}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a unified framework of \emph{algebraic spectral certificate enclosures} that bound four fundamental matrix functionals---symmetric positive definite (SPD) log-determinants and inverse traces, geometric operator means $A\# B$, non-normal Schur nilpotent powers $N^k$ and resolvents, and Perron--Frobenius spectral radii $\rho(A)$---using only low-order algebraic invariants computable without $O(n^3)$ eigendecompositions. Every algebraic identity and inequality across all four pillars is formalized and machine-checked in a standalone, zero-Mathlib Lean~4.36.0 development (\texttt{LogDetLoewnerV2.lean}, 3{,}693~lines, 20/20 universally quantified theorems, zero \texttt{sorryAx}, zero \texttt{Lean.ofReduceBool}, compiled under \texttt{-DwarningAsError=true}) and independently verified across 212 benchmark matrices by a hardened zero-float exact rational verifier (\texttt{int}/\texttt{Fraction}, 10{,}535 AST nodes audited, 0 violations).
+
+Specifically: (1) Given external spectral bounds $0 < a < b$ and positive empirical variance $v = m_2 - m_1^2 > 0$, two-point Gauss--Radau quadrature matches $(m_1, m_2)$ identically, collapses to zero width on two-point spectra, and \emph{strictly dominates} second-order Taylor variance-defect bounds via the exact factorization $w_b/b + (1-w_b)/\xi - m_1^{-1} = v/(m_1 b \xi)$, tightening log-determinant widths by $9.4\times$--$156.8\times$ across 60 test spectra ($O(n^2)$ given $[a,b]$). (2) For the classical arithmetic--harmonic mean (AHM) iteration bracketing $A\# B$, we prove exact fourth-order one-step midpoint and harmonic remainder identities, exact Cayley-defect ratio squaring $t_k = t_0^{2^k}$, and universal factor-4 large-$\kappa$ contraction $\kappa_{k+1} - 1 = (\kappa_k - 1)^2/(4\kappa_k) \le (\kappa_k - 1)/4$, rigorously establishing $O(\log\kappa_{\mathrm{rel}} + \log\log(1/\varepsilon))$ iteration complexity, complemented by exact Sylvester $LDL^\top$ verification on 12 non-commuting $4\times 4$ SPD pairs. (3) For arbitrary products $M_1\cdots M_k$ of strictly upper triangular matrices, row-norm Cauchy--Schwarz induction and anti-diagonal reversal-transpose duality yield $\|M_1\cdots M_k\|_{\Frob}^2 \le \min(e_k(r^2), e_k(c^2)) \le \gamma_{n,k}^2 \Delta_{\Frob}^{2k}$, proved via a constructive algebraic sum-of-squares proof of Maclaurin's inequality for all $m,k\in\mathbb{N}$; while matching Gil's finite-$n$ constant $\gamma_{n,k}$ on uniform Jordan blocks, the dual bound beats $\gamma_{n,k}\Delta_{\Frob}^k$ by up to $29.1\times$ on skewed non-Jordan matrices (with a verbatim $4\times 4$ witness achieving $9 \le 25 < 65 < 196/3 < 98 < 196$). (4) For nonnegative matrices, we prove exact zero-width collapse of $\sqrt{R}$-rebalancing on uniform bipartite hub--periphery graphs (where one-step $A_1=(AR)/R$ stalls at $100\%$ Frobenius width), formally refute universal strict narrowing via an explicit $4\times 4$ irreducible counterexample $A_{\mathrm{tie}}$, and map the exact performance regimes of Frobenius, $A_1$, $\sqrt{R}$-rebalancing, and their Collatz--Wielandt intersection across 80 test matrices.
+\end{abstract}
+
+\section{Introduction and Unified Algebraic Certificate Architecture}
+\label{sec:intro}
+
+Computing exact spectral quantities of $n\times n$ matrices---such as $\log\det(A)$, $\tr(A^{-1})$, the Kubo--Ando geometric mean $A\# B = A^{1/2}(A^{-1/2}BA^{-1/2})^{1/2}A^{1/2}$, Schur nilpotent powers $\|N^k\|_{\Frob}$ entering resolvent bounds, or the Perron root $\rho(A)$ of a nonnegative matrix---ordinarily invokes $O(n^3)$ factorizations or iterative solvers whose floating-point stopping criteria do not by themselves certify two-sided enclosures. This paper develops a unified \emph{algebraic spectral certificate} architecture across four pillars: in each setting, a sharp two-sided enclosure is derived from exact rational identities over an ordered field $\QField$ and verified without floating-point approximation.
+
+\paragraph{What is new in Version 2.}
+Version~2 performs a complete mathematical, formal, and empirical overhaul of Version~1 (\texttt{ARR-2026-5YYY4EJ9RR8XNRWF} v1), addressing every structural and technical deficiency identified during peer review:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Unified presentation and full Lean~4.36.0 formalization:} All four pillars are unified under a single algebraic certificate principle and backed by 20 machine-checked theorems in \texttt{LogDetLoewnerV2.lean} (3{,}693 lines, zero Mathlib, zero \texttt{sorryAx}, zero \texttt{Lean.ofReduceBool}).
+\item \textbf{Pillar 1 (Stieltjes--Radau):} Explicit hypotheses ($0 < a < b$, $v > 0$, external $[a,b]$ for $O(n^2)$ evaluation), full inline proof that Gauss--Radau strictly dominates Taylor variance-defect bounds on both sides (\texttt{thm04}), and exact two-point collapse (\texttt{thm05}).
+\item \textbf{Pillar 2 (Loewner AHM):} Consistent matrix ($I+X$) vs.\ scalar congruence ($1+x$) notation, explicit definition of $\kappa_{\mathrm{rel}} = M/m$, proper attribution to the classical AHM iteration (Ando--Li--Mathias, Bhatia, Lawson--Lim), rigorous algebraic proof of the $O(\log\kappa_{\mathrm{rel}} + \log\log(1/\varepsilon))$ rate via exact Cayley-defect squaring $t_k = t_0^{2^k}$ and factor-4 contraction (\texttt{thm09}--\texttt{thm10}), and exact rational Sylvester $LDL^\top$ certification on 12 non-commuting $4\times 4$ SPD pairs.
+\item \textbf{Pillar 3 (Maclaurin--Schur):} Explicit nilpotent hypotheses on $J_n$, honest attribution to Gil'~\cite{Gil2003} for \emph{both} the finite-$n$ constant $\gamma_{n,k} = \sqrt{\binom{n-1}{k}/(n-1)^k}$ and the asymptotic constant $1/\sqrt{k!}$ across every table row (including $\exp(J_{12})$), anti-diagonal reversal-transpose column-norm duality $\min(e_k(r^2), e_k(c^2))$ (\texttt{thm13}), a constructive sum-of-squares proof of Maclaurin's inequality for all $m,k\in\mathbb{N}$ (\texttt{thm14}), and non-Jordan skewed benchmarks where $\min(\sqrt{e_k(r^2)},\,\sqrt{e_k(c^2)})$ beats $\gamma_{n,k}\Delta_{\Frob}^k$ by up to $29.1\times$.
+\item \textbf{Pillar 4 (Perron Rebalancing):} Retraction of the overclaimed ``strictly narrowing'' language via a machine-checked $4\times 4$ irreducible counterexample $A_{\mathrm{tie}}$ (\texttt{thm19}), a new exact bipartite hub--periphery zero-width collapse theorem explaining when $\sqrt{R}$ strictly beats one-step $A_1 = (AR)/R$ (\texttt{thm18}), and complete four-family benchmarks reporting Frobenius, $A_1$, $\sqrt{R}\cap\text{Frob}$, and the three-way intersection.
+\item \textbf{Hardened zero-float reproducibility:} All numerical benchmarks are generated by a pure \texttt{int}/\texttt{Fraction} verifier with a self-auditing AST checker (banning \texttt{float}, \texttt{complex}, \texttt{/}, \texttt{/=}, non-constant/negative powers, dynamic \texttt{eval}/\texttt{exec}, and numeric libraries), verbatim generator seeds, and a 6-suite adversarial \texttt{pytest} suite.
+\end{enumerate}
+
+\section{Pillar 1: Two-Moment Stieltjes--Radau Enclosures for Log-Det and Inverse Trace}
+\label{sec:pillar1}
+
+Let $A \in \mathbb{R}^{n\times n}$ ($n \ge 1$) be symmetric positive definite with eigenvalues $\lambda_1,\dots,\lambda_n \in [a,b]$ ($0 < a < b$). Given external spectral bounds $[a,b]$, the first two normalized spectral moments
+\[
+m_1 := \frac{1}{n}\tr(A) = \frac{1}{n}\sum_{i=1}^n \lambda_i, \qquad
+m_2 := \frac{1}{n}\|A\|_{\Frob}^2 = \frac{1}{n}\sum_{i=1}^n \lambda_i^2, \qquad
+v := m_2 - m_1^2
+\]
+are computable in $O(n^2)$ arithmetic operations without any matrix factorization. (Obtaining $[a,b]$ externally---e.g., via Gershgorin disks or a few Lanczos steps---is an explicit prerequisite of the $O(n^2)$ cost.)
+
+\begin{theorem}[Bhatia--Davis Ceiling and Two-Point Gauss--Radau Moment Matching; \texttt{thm01}, \texttt{thm02}, \texttt{thm05}]
+\label{thm:p1_radau}
+\leavevmode
+For any spectrum $\lambda_1,\dots,\lambda_n \in [a,b]$ ($0 < a < b$):
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item $0 \le v \le (b - m_1)(m_1 - a)$, with $v = (b-m_1)(m_1-a)$ identically whenever $\lambda_i \in \{a,b\}$ for all $i$.
+\item Whenever $v > 0$, we have $a < m_1 < b$, and the upper and lower Gauss--Radau nodes and weights
+\[
+\xi := m_1 - \frac{v}{b - m_1}, \quad w_b := \frac{v}{v + (b - m_1)^2}, \qquad
+\eta := m_1 + \frac{v}{m_1 - a}, \quad w_a := \frac{v}{v + (m_1 - a)^2}
+\]
+satisfy $a \le \xi < m_1 < \eta \le b$, $w_a, w_b \in (0,1)$, and exact two-moment reproduction:
+\begin{align*}
+w_b b + (1-w_b)\xi &= m_1, & w_b b^2 + (1-w_b)\xi^2 &= m_1^2 + v,\\
+w_a a + (1-w_a)\eta &= m_1, & w_a a^2 + (1-w_a)\eta^2 &= m_1^2 + v.
+\end{align*}
+If $v = (b - m_1)(m_1 - a)$, then $\xi = a$, $\eta = b$, and $w_a + w_b = 1$, collapsing both quadrature rules to the exact two-point law (zero width).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $(\lambda_i - a)(b - \lambda_i) \ge 0$ for every $i$, averaging over $i=1,\dots,n$ gives
+$0 \le (a+b)m_1 - m_2 - ab = (b-m_1)(m_1-a) - v$, with equality iff every $\lambda_i \in \{a,b\}$. When $v > 0$, $(b-m_1)(m_1-a) \ge v > 0$ implies $a < m_1 < b$, and $v/(b-m_1) \le m_1 - a$ yields $a \le \xi < m_1$; symmetrically $m_1 < \eta \le b$. Multiplying by $d_b := v + (b-m_1)^2 > 0$ verifies $w_b(b-m_1) + (1-w_b)(\xi-m_1) = 0$ and $w_b(b-m_1)^2 + (1-w_b)(\xi-m_1)^2 = v$, whence the raw first and second moments follow immediately. When $v = (b-m_1)(m_1-a)$, direct substitution gives $\xi=a$, $\eta=b$, $d_a = (m_1-a)(b-a)$, $d_b = (b-m_1)(b-a)$, and $w_a + w_b = ((b-m_1)+(m_1-a))/(b-a) = 1$.
+\end{proof}
+
+\begin{theorem}[Hermite Remainder, Inverse-Trace Sandwich, and Strict Dominance Over Taylor; \texttt{thm03}, \texttt{thm04}]
+\label{thm:p1_dominance}
+\leavevmode
+Let $0 < a < b$ and $v > 0$. For $f(x) = x^{-1}$, every $x, p, q > 0$ satisfies the exact Hermite cubic-remainder identity
+\[
+x^{-1} - \Bigl(p^{-1} - p^{-2}(x - p) + p^{-2}q^{-1}(x - p)^2\Bigr) = \frac{(q - x)(x - p)^2}{p^2 q x}.
+\]
+Consequently, for every spectrum $\lambda_1,\dots,\lambda_n \in [a,b]$ with $v > 0$:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Exact two-point inverse-trace factorization:}
+\[
+\frac{w_b}{b} + \frac{1-w_b}{\xi} - \frac{1}{m_1} = \frac{v}{m_1 b \xi}, \qquad
+\frac{w_a}{a} + \frac{1-w_a}{\eta} - \frac{1}{m_1} = \frac{v}{m_1 a \eta}.
+\]
+\item \textbf{Strict dominance of Gauss--Radau over Taylor variance-defect bounds:}
+\[
+\frac{1}{m_1} + \frac{v}{b^3}
+\;\le\; \frac{w_b}{b} + \frac{1 - w_b}{\xi}
+\;\le\; \frac{1}{n}\tr(A^{-1})
+\;\le\; \frac{w_a}{a} + \frac{1 - w_a}{\eta}
+\;\le\; \frac{1}{m_1} + \frac{v}{a^3}.
+\]
+\item \textbf{Log-determinant sandwich:} By the same Hermite interpolation for $\ln(x)$ (whose third derivative is $2x^{-3} > 0$, reversing the endpoint orientation relative to $x^{-1}$),
+\[
+\ln m_1 - \frac{v}{2a^2}
+\;\le\; w_a \ln a + (1-w_a)\ln\eta
+\;\le\; \frac{1}{n}\ln\det(A)
+\;\le\; w_b \ln b + (1-w_b)\ln\xi
+\;\le\; \ln m_1 - \frac{v}{2b^2}.
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Multiplying the Hermite identity by $p^2 q x$ reduces both sides to $(q-x)(x-p)^2$. Setting $(p,q)=(\xi,b)$ gives a quadratic lower minorant $Q_{\xi,b}(x) \le x^{-1}$ on $[a,b]$ that agrees with $x^{-1}$ at $\xi$ and $b$; averaging over $\lambda_i$ and using Theorem~\ref{thm:p1_radau} produces $w_b/b + (1-w_b)/\xi \le \frac{1}{n}\sum \lambda_i^{-1}$, and symmetrically $(p,q)=(\eta,a)$ gives the upper bound. For any two-point distribution $(p,q,w)$ matching $(m_1, v)$, the polynomial $(q-x)(p-x) = pq - (p+q)x + x^2$ vanishes on the support, so $pq - (p+q)m_1 + m_1^2 + v = 0$; combined with $wp + (1-w)q = p + q - m_1$, multiplying $w/q + (1-w)/p - 1/m_1$ by $m_1 pq$ yields $m_1(p+q-m_1) - pq = v$. Finally, $a \le \xi < m_1 < b$ implies $m_1 b \xi \le b^3$ and $a^3 \le m_1 a \eta$, proving strict dominance on both sides (with strict inequality whenever $a < b$ and $v > 0$). For $\ln(x)$, Hermite interpolation at double node $p$ and simple node $q$ has remainder $\frac{1}{6}f'''(\zeta)(x-q)(x-p)^2 = \frac{1}{3\zeta^3}(x-q)(x-p)^2$, whose sign is $(x-q)$ on $[a,b]$; integrating the inverse-trace sandwich via $\ln x = \int_1^x t^{-1}\,dt$ yields the log-determinant bounds, and in our zero-float verifier all logarithms are certified by exact rational alternating-series intervals on $(y-1)/(y+1)$ (formalized algebraically via the rational Pad\'e bracket $1-x^{-1} \le 2(x-1)/(x+1) \le x-1$ in \texttt{thm05}).
+\end{proof}
+
+Across 60 positive spectra in four regimes (Section~\ref{sec:verification}), Gauss--Radau strictly dominates Taylor variance-defect bounds on 60/60 instances, narrowing log-determinant intervals by $9.40\times$ (uniform, $\kappa=4$), $40.00\times$ (geometric, $\kappa=20$), $98.91\times$ (two-cluster, $\kappa=10$), and $156.81\times$ (spike+bulk, $\kappa=50$), and collapsing to exact zero width on two-point spectra.
+
+\section{Pillar 2: Fourth-Order Loewner Operator-Mean Enclosures and Iterated AHM}
+\label{sec:pillar2}
+
+For SPD matrices $A, B \succ 0$, congruence by $A^{-1/2}$ maps $(A, B)$ to $(I, X)$ where $X := A^{-1/2} B A^{-1/2} \succ 0$. This reduces the Kubo--Ando geometric mean $A\# B = A^{1/2} X^{1/2} A^{1/2}$ and every rational operator mean built from addition and inversion to scalar spectral functions of $x = s^2 \in [m, M]$ ($s = \sqrt{x} > 0$, relative condition number $\kappa_{\mathrm{rel}} := M/m \ge 1$). The classical \emph{arithmetic--harmonic mean} (AHM) iteration of Ando, Li, Mathias, Bhatia, and Lawson and Lim~\cite{Bhatia2007,AndoLiMathias2004} initializes $(M_0, H_0) = (A, B)$ and updates
+\[
+M_{k+1} = \frac{M_k + H_k}{2}, \qquad H_{k+1} = 2\bigl(M_k^{-1} + H_k^{-1}\bigr)^{-1},
+\]
+preserving the invariant $M_k \# H_k = A \# B$ and bracketing $H_k \preceq A\# B \preceq M_k$ for all $k \ge 1$. Under $A^{-1/2}$-congruence on each eigenmode $x = s^2$, $(m_0, h_0) = (1, s^2)$ and $(m_{k+1}, h_{k+1}) = ((m_k+h_k)/2, 2 m_k h_k/(m_k+h_k))$.
+
+\begin{theorem}[Fourth-Order Loewner Identities \& Quadratic Sandwich; \texttt{thm06}--\texttt{thm08}]
+\label{thm:p2_fourth}
+\leavevmode
+For every $s > 0$ with $x = s^2$, let $m_1 = (1+x)/2$, $h_1 = 2x/(1+x)$, $m_2 = (m_1+h_1)/2$, and $h_2 = 2 m_1 h_1/(m_1+h_1)$. Then:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Exact fourth-order midpoint and harmonic remainders:}
+\[
+m_2 - s = \frac{(s - 1)^4}{4(1 + s^2)} \ge 0, \qquad
+s - h_2 = \frac{s(s - 1)^4}{(1 + s^2)^2 + 4s^2} \ge 0, \qquad
+m_1 h_1 = s^2.
+\]
+\item \textbf{Complete five-term Loewner chain and harmonic asymmetry:} $h_1 \le h_2 \le s \le m_2 \le m_1$ and $s - h_1 \le m_1 - s$.
+\item \textbf{Quadratic-defect congruence sandwich:} Whenever $0 < s_{\min} \le s \le s_{\max}$,
+\[
+\frac{(x - 1)^2}{2(s_{\max} + 1)^2} \;\le\; \frac{1 + x}{2} - s \;\le\; \frac{(x - 1)^2}{2(s_{\min} + 1)^2},
+\]
+yielding the matrix Loewner sandwich $\frac{1}{2(\sqrt{M}+1)^2}(X-I)^2 \preceq \frac{I+X}{2} - X^{1/2} \preceq \frac{1}{2(\sqrt{m}+1)^2}(X-I)^2$ whenever $mI \preceq X \preceq MI$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clearing denominators gives $4(1+s^2)(m_2 - s) = (1+s^2)^2 + 4s^2 - 4s(1+s^2) = (s-1)^4$. Likewise $m_1 h_1 = s^2$ and $(m_1+h_1)\cdot 2(1+s^2) = (1+s^2)^2 + 4s^2$, so $((1+s^2)^2+4s^2)(s - h_2) = s((1+s^2)^2 + 4s^2) - 4s^2(1+s^2) = s(s-1)^4$. Since $m_1 - h_1 = (s^2-1)^2/(2(1+s^2)) \ge 0$, the five-term chain follows immediately, and $m_2 \ge s$ is equivalent to $s - h_1 \le m_1 - s$. For (3), $(1+s^2)/2 - s = (s-1)^2/2 = (s^2-1)^2 / (2(s+1)^2)$, which is monotone decreasing in $s+1 > 0$.
+\end{proof}
+
+\begin{theorem}[Exact $k$-Step AHM Cayley-Defect Squaring and Factor-4 Large-$\kappa$ Contraction; \texttt{thm09}, \texttt{thm10}]
+\label{thm:p2_iterated}
+\leavevmode
+For every $s > 0$, define the rational square-root ratio $p_0 := s$, $p_{k+1} := (p_k^2 + 1)/(2p_k)$, and Cayley defect $t_k := (p_k - 1)/(p_k + 1)$. Then:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item For all $k \ge 0$, $m_k h_k = s^2$, $t_{k+1} = t_k^2$, and therefore $t_k = t_0^{2^k}$ identically.
+\item For all $k \ge 1$, $m_k / h_k = p_k^2 \ge 1$ and $h_k \le h_{k+1} \le s \le m_{k+1} \le m_k$.
+\item Defining the step condition ratio $\kappa_k := m_k / h_k \ge 1$ ($k \ge 1$), every iteration satisfies
+\[
+\kappa_{k+1} - 1 = \frac{(\kappa_k - 1)^2}{4\kappa_k} \;\le\; \frac{\kappa_k - 1}{4}.
+\]
+\end{enumerate}
+Consequently, reaching relative Loewner gap $(m_k - h_k)/s \le \varepsilon$ for $mI \preceq X \preceq MI$ ($\kappa_{\mathrm{rel}} = M/m$) requires at most $O(\log \kappa_{\mathrm{rel}} + \log\log(1/\varepsilon))$ AHM iterations.
+\end{theorem}
+
+\begin{proof}
+Direct algebra gives $t_{k+1} = \frac{(p_k^2+1)/(2p_k) - 1}{(p_k^2+1)/(2p_k) + 1} = \frac{(p_k-1)^2}{(p_k+1)^2} = t_k^2$, hence $t_k = t_0^{2^k}$ by induction. For $k=1$, $m_1/h_1 = (1+s^2)^2/(4s^2) = p_1^2$; inductively, $m_{k+1}/h_{k+1} = (m_k+h_k)^2/(4m_k h_k) = (p_k^2+1)^2/(4p_k^2) = p_{k+1}^2$. For any $\kappa \ge 1$, $\kappa_{\mathrm{next}} - 1 = (\kappa+1)^2/(4\kappa) - 1 = (\kappa-1)^2/(4\kappa)$, and since $0 \le \kappa - 1 \le \kappa$, $(\kappa-1)^2/(4\kappa) \le (\kappa-1)/4$. Thus $\kappa_k - 1$ contracts by at least a factor of $4$ at every step until $\kappa_k \le 2$ (requiring at most $\lceil \log_4 \kappa_{\mathrm{rel}} \rceil$ steps), after which $t_k = t_{k_0}^{2^{k-k_0}}$ with $|t_{k_0}| \le (\sqrt{2}-1)/(\sqrt{2}+1) < 1/5$ squares quadratically to tolerance $\varepsilon$ in $O(\log\log(1/\varepsilon))$ further steps.
+\end{proof}
+
+In addition to scalar traces up to $\kappa_0 = 10^6$ (Figure~\ref{fig:all4}(b)), our zero-float verifier checks 12 non-commuting $4\times 4$ rational SPD pairs $(A, B)$ ($AB \ne BA$) using exact rational Sylvester $LDL^\top$ certification of $M_k - H_k \succeq 0$, $M_k - M_{k+1} \succeq 0$, and $H_{k+1} - H_k \succeq 0$; on the verbatim pair in Section~\ref{sec:verification}, $\|M_k - H_k\|_{\Frob}$ shrinks from $6.5127$ ($k=1$) to $1.2857$ ($k=2$) to $0.0623$ ($k=3$).
+
+\section{Pillar 3: Maclaurin--Schur Bounds and Reversal-Transpose Column Duality}
+\label{sec:pillar3}
+
+Let $M_1, \dots, M_k \in \mathbb{R}^{n\times n}$ be strictly upper triangular matrices (representing the nilpotent departure-from-normality part $N$ of a Schur decomposition $A = U(D+N)U^*$, or distinct strictly upper triangular factors). Write $r_i(M)^2 := \sum_{j=0}^{n-1} M_{ij}^2$ and $c_j(M)^2 := \sum_{i=0}^{n-1} M_{ij}^2$ for the squared row and column norms, $\Delta_{\Frob}(M)^2 := \|M\|_{\Frob}^2$, and $e_k(x_1,\dots,x_m) := \sum_{1 \le i_1 < \dots < i_k \le m} x_{i_1}\cdots x_{i_k}$ for the $k$-th elementary symmetric polynomial.
+
+\paragraph{Honest attribution to Gil'~\cite{Gil2003}.}
+In the classical resolvent literature, Henrici's bound gives $\|N^k\|_{\Frob} \le \Delta_{\Frob}^k$, while Gil'~\cite{Gil2003} established \emph{both} the asymptotic bound $\|N^k\|_{\Frob} \le \Delta_{\Frob}^k / \sqrt{k!}$ \emph{and} the sharper finite-$n$ bound $\|N^k\|_{\Frob} \le \gamma_{n,k}\Delta_{\Frob}^k$ where $\gamma_{n,k} := \sqrt{\binom{n-1}{k}/(n-1)^k}$. Here we prove a strictly stronger \emph{inhomogeneous} dual bound $\min(\sqrt{e_k(r^2)}, \sqrt{e_k(c^2)})$ for arbitrary non-commuting products $M_1\cdots M_k$, derive Gil's finite-$n$ bound from it via a purely algebraic sum-of-squares proof of Maclaurin's inequality, and exhibit skewed non-Jordan regimes where the dual bound improves upon $\gamma_{n,k}\Delta_{\Frob}^k$ by up to $29.1\times$.
+
+\begin{theorem}[Row-Norm Induction and Anti-Diagonal Reversal-Transpose Column Duality; \texttt{thm11}--\texttt{thm13}]
+\label{thm:p3_dual}
+\leavevmode
+Let $M_1,\dots,M_k \in \QField^{n\times n}$ ($k \ge 1$) be strictly upper triangular matrices whose squared row and column norms are dominated entrywise by $r_i(M_t)^2 \le r_i$ and $c_j(M_t)^2 \le c_j$ ($r_i, c_j \ge 0$). Define the anti-diagonal reversal transpose $(\operatorname{revT} M)_{ij} := M_{n-1-j,\,n-1-i}$. Then:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item $\operatorname{revT}$ preserves strict upper triangularity and Frobenius norm, maps column norms to reversed row norms, and satisfies $\operatorname{revT}(AB) = (\operatorname{revT} B)(\operatorname{revT} A)$.
+\item For every row $i$, $r_i(M_1\cdots M_k)^2 \le r_i \, e_{k-1}(r_{i+1},\dots,r_{n-1})$, and summing over $i$ yields the \emph{dual elementary-symmetric enclosure}
+\[
+\|M_1 \cdots M_k\|_{\Frob}^2 \;\le\; \min\bigl(e_k(r_0,\dots,r_{n-2}),\; e_k(c_1,\dots,c_{n-1})\bigr).
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For any strictly upper triangular $M$ and any matrix $P$, $(MP)_{i\ell} = \sum_{j>i} M_{ij} P_{j\ell}$. Applying Cauchy--Schwarz over $j > i$ and summing over $\ell$ gives $r_i(MP)^2 \le r_i(M)^2 \sum_{j>i} r_j(P)^2$. By induction on $k$, using the exact suffix decomposition $\sum_{j>i} r_j e_{k-2}(r_{j+1},\dots,r_{n-1}) = e_{k-1}(r_{i+1},\dots,r_{n-1})$, we obtain $r_i(M_1\cdots M_k)^2 \le r_i e_{k-1}(r_{i+1},\dots,r_{n-1})$. Summing over all $i$ yields $\|M_1\cdots M_k\|_{\Frob}^2 \le e_k(r_0,\dots,r_{n-1}) = e_k(r_0,\dots,r_{n-2})$ since $r_{n-1} = 0$. Applying the identical theorem to the reversed product $\operatorname{revT}(M_1\cdots M_k) = (\operatorname{revT} M_k)\cdots (\operatorname{revT} M_1)$ gives the column-norm bound $e_k(c_1,\dots,c_{n-1})$.
+\end{proof}
+
+\begin{theorem}[Constructive Sum-of-Squares Maclaurin Inequality and Jordan Sharpness; \texttt{thm14}, \texttt{thm15}]
+\label{thm:p3_maclaurin}
+\leavevmode
+For every finite tuple $x = (x_1,\dots,x_m) \in \QField_{\ge 0}^m$ with sum $S = \sum_{i=1}^m x_i$ and every $k \in \mathbb{N}$:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{One-step Maclaurin ratio ($k \le m$):} $m(k+1)\,e_{k+1}(x) \le (m - k)\,S\,e_k(x)$.
+\item \textbf{Universal Maclaurin inequality:} $m^k e_k(x) \le \binom{m}{k} S^k$, yielding $\|N^k\|_{\Frob}^2 \le \min(e_k(r^2), e_k(c^2)) \le \gamma_{n,k}^2 \Delta_{\Frob}^{2k}$ with $m = n - 1$.
+\item \textbf{Strict finite-$n$ sharpening and Jordan attainment:} For all $2 \le k \le m$, $\binom{m}{k} k! < m^k$ strictly (so $\gamma_{n,k} < 1/\sqrt{k!}$). On the strictly upper triangular Jordan nilpotent block $J_n$ ($n \ge 2$), $\|J_n^{n-1}\|_{\Frob}^2 = 1 = e_{n-1}(r^2(J_n)) = \gamma_{n,n-1}^2 \Delta_{\Frob}^{2(n-1)}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $x_{-i}$ denote $x$ with entry $i$ deleted. By induction on $m$, Euler homogeneity $\sum_i x_i e_k(x_{-i}) = (k+1)e_{k+1}(x)$ and the complement identity $\sum_i e_k(x_{-i}) = (m-k)e_k(x)$ hold identically. Moreover, for $i \ne j$, $e_k(x_{-j}) - e_k(x_{-i}) = (x_i - x_j)e_{k-1}(x_{-\{i,j\}})$, so every term in the double sum
+\[
+0 \;\le\; \sum_{i=1}^m \sum_{j=1}^m (x_i - x_j)\bigl(e_k(x_{-j}) - e_k(x_{-i})\bigr)
+= 2\Bigl[(m-k)S\,e_k(x) - m(k+1)\,e_{k+1}(x)\Bigr]
+\]
+is a nonnegative square times $e_{k-1}(x_{-\{i,j\}}) \ge 0$. Multiplying by $m^k$ and inducting on $k$ using $(m-k)\binom{m}{k} = (k+1)\binom{m}{k+1}$ gives $m^k e_k(x) \le \binom{m}{k} S^k$. Finally, $\binom{m}{k}k! = \prod_{j=0}^{k-1}(m-j) \le m^{k-1}(m-1) < m^k$ for $2 \le k \le m$, and $(J_n^k)_{ij} = \mathbf{1}_{j = i+k}$ gives $\|J_n^{n-1}\|_{\Frob}^2 = 1$.
+\end{proof}
+
+\begin{example}[Four-Way Strict Separation on \texttt{matSkew4}; \texttt{thm20(iii)}]
+\label{ex:skew4}
+Consider the strictly upper triangular integer matrix
+\[
+M_{\mathrm{skew}} :=
+\begin{pmatrix}
+0 & 1 & 0 & 2\\
+0 & 0 & 1 & 2\\
+0 & 0 & 0 & 2\\
+0 & 0 & 0 & 0
+\end{pmatrix},
+\qquad
+r^2 = (5, 5, 4, 0), \quad c^2 = (0, 1, 1, 12), \quad \Delta_{\Frob}^2 = 14.
+\]
+At $k=2$, $M_{\mathrm{skew}}^2$ has three nonzero entries $(1, 2, 2)$ so $\|M_{\mathrm{skew}}^2\|_{\Frob}^2 = 9$, while the four upper bounds separate strictly:
+\begin{align*}
+\|M_{\mathrm{skew}}^2\|_{\Frob}^2 = 9
+&\;\le\; e_2(c^2) = 25
+\;<\; e_2(r^2) = 65 \\
+&\;<\; \gamma_{4,2}^2 \Delta_{\Frob}^4 = \frac{196}{3} \approx 65.33
+\;<\; \frac{\Delta_{\Frob}^4}{2!} = 98
+\;<\; \Delta_{\Frob}^4 = 196.
+\end{align*}
+Taking square roots yields $3.00 \le 5.00 < 8.0623 < 8.0829 < 9.8995 < 14.00$ (Figure~\ref{fig:all4}(c)). On uniform Jordan blocks $J_{12}$, $e_k(r^2)$ and $\gamma_{12,k}^2\Delta_{\Frob}^{2k}$ coincide (both giving $\|\exp(J_{12})\|_{\Frob} \le 13.5995$ vs.\ Gil's asymptotic $1/\sqrt{k!}$ bound $14.5699$, Henrici's $30.0263$, and exact $5.0759$); on 60 skewed non-Jordan matrices (Section~\ref{sec:verification}), $\min(\sqrt{e_k(r^2)}, \sqrt{e_k(c^2)})$ beats Gil's finite-$n$ $\gamma_{n,k}\Delta_{\Frob}^k$ on 60/60 instances by $1.86\times$--$29.08\times$!
+\end{example}
+
+\section{Pillar 4: Rebalanced Perron-Root Brackets, Bipartite Collapse, and Counterexample}
+\label{sec:pillar4}
+
+For a nonnegative matrix $A \in \mathbb{R}_{\ge 0}^{n\times n}$ with positive row sums $R_i := \sum_j A_{ij} > 0$, the classical Collatz--Wielandt theorem guarantees that for any strictly positive test vector $x > 0$, the Perron root $\rho(A)$ satisfies $\min_i (Ax)_i/x_i \le \rho(A) \le \max_i (Ax)_i/x_i$. Three low-cost choices are: (i) Frobenius ($x = \mathbf{1}$, bracket $[\min R_i, \max R_i]$), (ii) one-step row-sum iteration $A_1$ ($x = R$, bracket $[\min (AR)_i/R_i,\, \max (AR)_i/R_i]$), and (iii) square-root rebalancing ($x = \sqrt{R}$, ratios $(A\sqrt{R})_i/\sqrt{R_i}$), together with their Collatz--Wielandt intersection.
+
+\begin{theorem}[Universal Collatz--Wielandt Bracket, Monotonicity, and Exact Bipartite Collapse; \texttt{thm16}--\texttt{thm18}]
+\label{thm:p4_bipartite}
+\leavevmode
+Let $A \in \QField_{\ge 0}^{n\times n}$ ($n \ge 1$) have positive row sums $R_i \in [r_{\min}, r_{\max}]$ ($r_{\min} \ge 0$).
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Collatz--Wielandt power and eigenvalue bracket:} For any $x > 0$ with $m x \le Ax \le M x$ ($m,M \ge 0$), $m^k x \le A^k x \le M^k x$ for all $k \ge 0$, and $m \le \rho \le M$ for every positive eigenvector $Av = \rho v$. In particular, $r_{\min} \le (AR)_i/R_i \le r_{\max}$ for all $i$, and intersecting any positive rebalancing bracket $[l_d, u_d]$ with Frobenius and $A_1$ remains a certified enclosure of $\rho$.
+\item \textbf{Exact bipartite hub--periphery collapse:} Suppose $A$ is bipartite with vertex partition $U \sqcup V$ ($A_{ij} = 0$ whenever $i,j$ lie in the same part) and uniform row sums $R_i = \alpha^2$ on $U$ and $R_j = \beta^2$ on $V$ ($\alpha,\beta > 0$). Then:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item One-step $A_1$ yields \emph{zero narrowing}: $(AR)_i/R_i = \beta^2$ for $i \in U$ and $\alpha^2$ for $i \in V$, leaving the bracket stuck at $[\min(\alpha^2,\beta^2), \max(\alpha^2,\beta^2)]$.
+  \item $\sqrt{R}$-rebalancing ($d_i = \alpha$ on $U$, $d_j = \beta$ on $V$) yields \emph{exact zero-width collapse}: $(Ad)_i = (\alpha\beta)d_i$ for every $i$, pinning $\rho(A) = \alpha\beta$ in a single matvec!
+  \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), let $i_{\min}, i_{\max}$ minimize and maximize $v_i / x_i$ over $i \in \{1,\dots,n\}$; monotonicity of $A \ge 0$ gives $(v_{i_{\min}}/x_{i_{\min}}) m x_{i_{\min}} \le (v_{i_{\min}}/x_{i_{\min}})(Ax)_{i_{\min}} \le (Av)_{i_{\min}} = \rho v_{i_{\min}}$, so $m \le \rho$, and symmetrically $\rho \le M$. For (2), every neighbor of $i \in U$ lies in $V$, so $(AR)_i = \sum_{j\in V} A_{ij} \beta^2 = \beta^2 R_i$ and $(Ad)_i = \sum_{j\in V} A_{ij} \beta = \beta \alpha^2 = (\alpha\beta)d_i$; swapping $(U,\alpha) \leftrightarrow (V,\beta)$ proves the claim on $V$.
+\end{proof}
+
+\begin{theorem}[Explicit $4\times 4$ Irreducible Counterexample to Universal Strict Narrowing; \texttt{thm19}]
+\label{thm:p4_counterexample}
+\leavevmode
+The nonnegative $4\times 4$ matrix
+\[
+A_{\mathrm{tie}} :=
+\begin{pmatrix}
+0 & 1 & 0 & 0\\
+\tfrac{1}{2} & 0 & 0 & \tfrac{1}{2}\\
+1 & 0 & 0 & 1\\
+0 & 0 & 2 & 0
+\end{pmatrix}
+\]
+is irreducible ($(I + A_{\mathrm{tie}})^3 > 0$ strictly in all 16 entries) with row sums $R = (1, 1, 2, 2)^\top$ (Frobenius bracket $[1,2]$, Perron root $\rho \approx 1.581139$). Yet:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item One-step $A_1 = (AR)/R$ attains $(1, \tfrac{3}{2}, \tfrac{3}{2}, 2)^\top$, giving bracket $[1, 2]$ (zero narrowing).
+\item For \emph{every} parameter $s \in [1, 2]$ (including $s = \sqrt{2}$ and every rational approximation), $d = (1, 1, s, s)^\top$ yields $(Ad)_i/d_i = (1, \tfrac{1+s}{2}, \tfrac{1+s}{s}, 2)^\top \in [1, 2]^4$, giving exact bracket $[1, 2]$ (zero narrowing across all three methods!).
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:p4_counterexample} formally refutes Version~1's ``strictly narrowing'' phrasing and clarifies why $\sqrt{R}$-rebalancing is a \emph{regime-dependent} accelerator rather than a universal strict improvement: as Table~\ref{tab:benchmarks} demonstrates, $\sqrt{R}$-rebalancing crushes $A_1$ by $6.5\times$--$\infty$ on bipartite, hub--periphery, and Leslie matrices (where hub/age transitions induce period-2 or cyclic oscillation that stalls $A_1$), whereas on dense heavy-tailed positive matrices with row-scaling heterogeneity, $R = A\mathbf{1}$ is already aligned with the Perron vector so $A_1$ ($13.57\%$) beats $\sqrt{R}$ ($44.77\%$). Taking the zero-extra-cost three-way Collatz--Wielandt intersection $\text{Frob} \cap A_1 \cap \sqrt{R}$ achieves $\le 14.33\%$ of Frobenius width across \emph{all four} families simultaneously.
+
+\section{Hardened Zero-Float Verification, Exact Generators, and Lean 4.36.0 Audit}
+\label{sec:verification}
+
+\paragraph{Exact deterministic generators and showcase matrices.}
+All 212 benchmark matrices in \texttt{scripts/verify\_logdet\_loewner\_v2.py} are generated in pure integer/rational arithmetic using the deterministic linear congruential generator $s_{t+1} = (1103515245\, s_t + 12345) \bmod 2^{31}$ with fixed seeds: Pillar~1 (\texttt{20260501}, 60 spectra across 4 regimes), Pillar~2 (\texttt{20260502}, 12 non-commuting $4\times 4$ SPD pairs), Pillar~3 (\texttt{20260503}, 60 skewed non-Jordan strictly upper triangular matrices), and Pillar~4 (\texttt{20260504}, 80 nonnegative matrices across 4 families). The non-commuting $4\times 4$ SPD showcase pair from Trial~0 (seed \texttt{20260502}) is
+\[
+A = \frac{1}{4}\begin{pmatrix} 29 & 5 & -10 & -15\\ 5 & 9 & 4 & 1\\ -10 & 4 & 33 & 20\\ -15 & 1 & 20 & 30 \end{pmatrix}, \qquad
+B = \frac{1}{4}\begin{pmatrix} 13 & -9 & 6 & 0\\ -9 & 29 & -2 & -12\\ 6 & -2 & 13 & -7\\ 0 & -12 & -7 & 42 \end{pmatrix},
+\]
+both verified SPD by exact rational $LDL^\top$ with $AB \ne BA$. Square roots in Pillars~2--4 are certified by integer Newton \texttt{isqrt} intervals $[\ell, u]$ with $\ell^2 \le q \le u^2$, and logarithms in Pillar~1 by exact rational alternating-series brackets on $(y-1)/(y+1)$ after dyadic range reduction $q = 2^k y$ ($y \in [\tfrac{1}{2}, 2]$).
+
+\paragraph{Hardened AST self-audit and adversarial tests.}
+Before executing any benchmark, the verifier self-audits its own abstract syntax tree (10{,}535 nodes scanned, 0 violations), rejecting any \texttt{float}/\texttt{complex} literal or identifier, true division \texttt{/} or \texttt{/=}, non-constant or negative \texttt{**}/\texttt{pow}, dynamic execution (\texttt{eval}, \texttt{exec}, \texttt{compile}, \texttt{\_\_import\_\_}, \texttt{importlib}), or floating-point library import (\texttt{math}, \texttt{numpy}, \texttt{scipy}, \texttt{mpmath}, \texttt{sympy}, \texttt{decimal}, \texttt{statistics}). Canonical report digest:
+\[
+\small \texttt{SHA-256} = \texttt{4f73817310b1af034440e9f723e51faf76e513989e6d79bd1c0f6d97acbd1379}.
+\]
+Six \texttt{pytest} suites in \texttt{tests/test\_redteam.py} (6/6 passing) verify: (1) live Lean~4.36.0 compilation and exact axiom sets of all 20 theorems; (2) the hardened AST auditor against 10 synthetic forgeries (including \texttt{/=}); (3) bit-for-bit SHA-256 determinism; and (4--6) domain-specific adversarial forgeries across all four pillars.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of zero-float verified benchmarks across Pillars 1, 3, and 4 (\texttt{verification\_report.json}).}
+\label{tab:benchmarks}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\multicolumn{5}{l}{\textbf{Pillar 1: Two-Moment Gauss--Radau vs.\ Taylor Variance-Defect (60 spectra, 60/60 strictly dominant)}} \\
+\midrule
+Spectral Regime ($n$, $[a,b]$) & Mean Taylor Log-W & Mean GR Log-W & Log Gain ($\times$) & Inv-Tr Gain ($\times$) \\
+\midrule
+Uniform ($n=20$, $[1,4]$) & $0.418697$ & $0.044226$ & $9.40\times$ & $13.40\times$ \\
+Geometric ($n=20$, $[1,20]$) & $17.786075$ & $0.444891$ & $40.00\times$ & $98.57\times$ \\
+Two-Cluster ($n=24$, $[1,10]$) & $9.102548$ & $0.092528$ & $98.91\times$ & $164.50\times$ \\
+Spike+Bulk ($n=30$, $[1,50]$) & $89.729205$ & $0.575803$ & $156.81\times$ & $391.28\times$ \\
+2-Point Showcase $(1,1,4,4)$ & $1.054687$ & $0.000000$ & $\infty$ (exact) & $\infty$ (exact) \\
+\midrule
+\multicolumn{5}{l}{\textbf{Pillar 3: Maclaurin--Schur Dual Bound $\min(\sqrt{e_k(r^2)}, \sqrt{e_k(c^2)})$ vs.\ Gil' Finite-$n$ ($\gamma_{n,k}\Delta_{\Frob}^k$) \& $1/\sqrt{k!}$}} \\
+\midrule
+Matrix / Ensemble ($n, k$) & Beats $\gamma_{n,k}$ & Dual $<$ Row & Mean Gain vs.\ $\gamma_{n,k}$ & Mean Gain vs.\ $1/\sqrt{k!}$ \\
+\midrule
+\texttt{matSkew4} ($4\times 4, k=2$) & $5.00 < 8.08$ & $5.00 < 8.06$ & $1.6166\times$ & $1.9799\times$ \\
+Col-Spike Skewed ($n=8, k=3$, $N=15$) & $15/15$ & $15/15$ & $29.0826\times$ & $37.1682\times$ \\
+Row-Spike Skewed ($n=8, k=3$, $N=15$) & $15/15$ & $0/15$ & $28.7974\times$ & $36.8036\times$ \\
+Banded Skewed ($n=12, k=3$, $N=15$) & $15/15$ & $14/15$ & $1.8629\times$ & $2.1600\times$ \\
+Power-Law Upper ($n=10, k=4$, $N=15$) & $15/15$ & $0/15$ & $1.9012\times$ & $2.8005\times$ \\
+Jordan $\exp(J_{12})$ (exact $5.0759$) & tie ($13.5995$) & tie & $1.0000\times$ & $1.0714\times$ ($14.5699$) \\
+\midrule
+\multicolumn{5}{l}{\textbf{Pillar 4: Perron-Root Bracket Width (\% of Frobenius) Across 4 Families (80 matrices) + $A_{\mathrm{tie}}$}} \\
+\midrule
+Matrix Family ($n$, count) & 1-Step $A_1$ & $\sqrt{R}\cap\text{Frob}$ & 3-Way $\text{Frob}\cap A_1\cap\sqrt{R}$ & $\sqrt{R}$ Beats $A_1$ \\
+\midrule
+Bipartite Hub--Periphery ($n=12, N=20$) & $100.00\%$ & $\mathbf{0.00\%}$ & $\mathbf{0.00\%}$ & $20/20$ \\
+General Hub--Periphery ($n=12, N=20$) & $69.34\%$ & $\mathbf{6.45\%}$ & $\mathbf{6.45\%}$ & $20/20$ \\
+Leslie Population ($n=8, N=20$) & $98.04\%$ & $\mathbf{14.86\%}$ & $\mathbf{14.33\%}$ & $20/20$ \\
+Heavy-Tail Skewed Pos.\ ($n=15, N=20$) & $\mathbf{13.57\%}$ & $44.77\%$ & $\mathbf{13.57\%}$ & $0/20$ \\
+Counterexample $A_{\mathrm{tie}}$ ($4\times 4$) & $100.00\%$ & $100.00\%$ & $100.00\%$ & tie ($0/1$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig1_logdet_loewner_v2.png}
+\caption{Zero-float certified results across all four pillars: (a) Pillar~1 Gauss--Radau vs.\ Taylor log-det width tightening across 60 spectra; (b) Pillar~2 iterated AHM super-exponential convergence $t_k = t_0^{2^k}$ across $\kappa_0 \in [4, 10^6]$; (c) Pillar~3 strict bound separation on \texttt{matSkew4} ($k=2$); (d) Pillar~4 Perron-root bracket widths (\% of Frobenius) showing exact bipartite collapse, general hub--periphery and Leslie dominance of $\sqrt{R}$, heavy-tail dominance of $A_1$, and the $A_{\mathrm{tie}}$ counterexample.}
+\label{fig:all4}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{1-to-1 audit of all 20 machine-checked Lean~4.36.0 theorems in \texttt{LogDetLoewnerV2.lean} (3{,}693~lines, zero Mathlib, \texttt{-DwarningAsError=true}, zero \texttt{sorryAx}, zero \texttt{Lean.ofReduceBool}).}
+\label{tab:lean_audit}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clll@{}}
+\toprule
+\# & Lean~4.36.0 Theorem Identifier (\texttt{LogDetLoewnerV2.*}) & Pillar / Content & Exact Axiom Set (\texttt{AuditAxioms.lean}) \\
+\midrule
+1 & \texttt{thm01\_bhatia\_davis\_variance\_ceiling\_and\_node\_containment} & P1: $v \le (b-m_1)(m_1-a)$, $\xi,\eta,w_a,w_b$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+2 & \texttt{thm02\_two\_point\_gauss\_radau\_exact\_moment\_matching} & P1: Exact $(m_1, m_2)$ match \& collapse & \texttt{[propext, Classical.choice, Quot.sound]} \\
+3 & \texttt{thm03\_hermite\_cubic\_positivity\_and\_rational\_inv\_trace\_sandwich} & P1: Hermite remainder \& $\tr(A^{-1})$ bounds & \texttt{[propext, Classical.choice, Quot.sound]} \\
+4 & \texttt{thm04\_gauss\_radau\_strictly\_dominates\_taylor\_defect} & P1: $v/(m_1 b\xi) \ge v/b^3$ strict dominance & \texttt{[propext, Classical.choice, Quot.sound]} \\
+5 & \texttt{thm05\_exact\_rational\_log\_bounds\_and\_two\_point\_collapse} & P1: 2-pt collapse \& rational log-Pad\'e & \texttt{[propext, Classical.choice, Quot.sound]} \\
+6 & \texttt{thm06\_fourth\_order\_am\_hm\_midpoint\_identity} & P2: $m_2 - s = (s-1)^4/(4(1+s^2))$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+7 & \texttt{thm07\_fourth\_order\_one\_step\_ahm\_harmonic\_identity} & P2: $s - h_2$ fourth-order \& 5-term chain & \texttt{[propext, Classical.choice, Quot.sound]} \\
+8 & \texttt{thm08\_quadratic\_defect\_loewner\_sandwich} & P2: Quadratic-defect Loewner sandwich & \texttt{[propext, Classical.choice, Quot.sound]} \\
+9 & \texttt{thm09\_iterated\_ahm\_exact\_invariance\_and\_ratio\_squaring} & P2: $m_k h_k = s^2$, $t_k = t_0^{2^k}$, nesting & \texttt{[propext, Classical.choice, Quot.sound]} \\
+10 & \texttt{thm10\_ahm\_factor\_four\_large\_kappa\_contraction} & P2: $\kappa_{k+1}-1 \le (\kappa_k-1)/4$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+11 & \texttt{thm11\_cauchy\_schwarz\_and\_strict\_upper\_tri\_row\_induction} & P3: Cauchy--Schwarz \& row-norm step & \texttt{[propext, Classical.choice, Quot.sound]} \\
+12 & \texttt{thm12\_strict\_upper\_tri\_product\_frobenius\_le\_elemSym} & P3: $\|M_1\cdots M_k\|_{\Frob}^2 \le e_k(r^2)$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+13 & \texttt{thm13\_reversal\_transpose\_column\_norm\_duality} & P3: Reversal duality $\min(e_k(r^2), e_k(c^2))$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+14 & \texttt{thm14\_universal\_chebyshev\_maclaurin\_inequality} & P3: Universal $m^k e_k(x) \le \binom{m}{k} S^k$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+15 & \texttt{thm15\_finite\_n\_maclaurin\_strictly\_beats\_gil\_factorial\_and\_jordan\_sharpness} & P3: $\binom{m}{k}k! < m^k$ \& Jordan $J_n^{n-1}$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+16 & \texttt{thm16\_collatz\_wielandt\_universal\_power\_and\_eigenvalue\_bracket} & P4: Power growth \& $m \le \rho \le M$ & \texttt{[propext, Classical.choice, Quot.sound]} \\
+17 & \texttt{thm17\_two\_step\_row\_sum\_monotonicity\_and\_intersection\_bracket} & P4: Outer monotonicity \& intersection & \texttt{[propext, Classical.choice, Quot.sound]} \\
+18 & \texttt{thm18\_bipartite\_hub\_periphery\_exact\_collapse\_theorem} & P4: Bipartite $A_1$ stall vs.\ $\sqrt{R}$ collapse & \texttt{[propext, Classical.choice, Quot.sound]} \\
+19 & \texttt{thm19\_irreducible\_nonstrict\_narrowing\_counterexample\_4x4} & P4: Irreducible $4\times 4$ $A_{\mathrm{tie}}$ counterex. & \texttt{[propext, Classical.choice, Quot.sound]} \\
+20 & \texttt{thm20\_concrete\_nonvacuity\_witness\_atlas} & P1--P4: Concrete non-vacuity witnesses & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Epistemic Scope Boundaries and Limitations}
+\label{sec:scope}
+
+To preserve strict mathematical transparency, we state four explicit scope boundaries:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Formalized algebraic core vs.\ real/complex spectral theorems:} All 20 Lean~4.36.0 theorems are proved over the self-contained ordered rational field \texttt{QField} (with \texttt{Classical.choice} entering only through Lean~4's built-in \texttt{grind} commutative-ring normalizer). Lifting scalar congruence identities on \texttt{QField} to real SPD matrices (Pillars~1--2) and unitary Schur triangularization of complex matrices (Pillar~3) relies on the standard finite-dimensional spectral and Schur theorems, while non-commuting matrix Loewner order is additionally verified on 12 rational SPD pairs by exact Sylvester $LDL^\top$.
+\item \textbf{External spectral bracket prerequisite in Pillar~1:} Computing $m_1, m_2, v$ costs $O(n^2)$, but the two-moment Gauss--Radau enclosure requires valid external bounds $0 < a \le \lambda_{\min}(A)$ and $\lambda_{\max}(A) \le b$. If $[a,b]$ is far wider than the true spectrum, the endpoint weights soften accordingly.
+\item \textbf{Uniform Jordan tie in Pillar~3:} On matrices whose row and column norms are uniform (such as Jordan blocks $J_n$), $e_k(r^2) = e_k(c^2) = \gamma_{n,k}^2 \Delta_{\Frob}^{2k}$, so our dual bound matches Gil's finite-$n$ bound~\cite{Gil2003} identically; strict gains over $\gamma_{n,k}\Delta_{\Frob}^k$ arise specifically from row- or column-norm inhomogeneity.
+\item \textbf{Regime dependence in Pillar~4:} Theorem~\ref{thm:p4_counterexample} proves that neither $A_1$ nor $\sqrt{R}$-rebalancing strictly narrows Frobenius universally, and Table~\ref{tab:benchmarks} shows that $A_1$ outperforms $\sqrt{R}$ on dense heavy-tailed positive matrices. Practitioners should therefore always evaluate the zero-extra-cost intersection $\text{Frob} \cap A_1 \cap \sqrt{R}$.
+\end{enumerate}
+
+\section*{Reproducibility and Code Availability}
+\begin{sloppypar}
+All Lean~4.36.0 proofs (\texttt{lean/LogDetLoewnerV2.lean}, \texttt{lean/AuditAxioms.lean}), the zero-float verifier (\texttt{scripts/verify\_logdet\_loewner\_v2.py}), figure generator (\texttt{scripts/make\_figures.py}), 6-suite test suite (\texttt{tests/test\_redteam.py}), and deterministic verification report (\texttt{verification\_report.json}) are released under the MIT License at \url{https://github.com/lluiseriksson/logdet-loewner-maclaurin-certificates-v2}.
+\end{sloppypar}
+
+\begin{thebibliography}{9}
+\bibitem{BhatiaDavis2000} R.~Bhatia and C.~Davis, ``A better bound on the variance,'' \emph{Amer.\ Math.\ Monthly} \textbf{107} (2000), 353--357.
+\bibitem{GolubMeurant2009} G.~H.~Golub and G.~Meurant, \emph{Matrices, Moments and Quadrature with Applications}, Princeton University Press, 2009.
+\bibitem{AndoLiMathias2004} T.~Ando, C.-K.~Li, and R.~Mathias, ``Geometric means,'' \emph{Linear Algebra Appl.} \textbf{385} (2004), 305--334.
+\bibitem{Bhatia2007} R.~Bhatia, \emph{Positive Definite Matrices}, Princeton University Press, 2007.
+\bibitem{Gil2003} M.~I.~Gil', \emph{Operator Functions and Localization of Spectra}, Lecture Notes in Mathematics 1830, Springer, 2003.
+\bibitem{Henrici1962} P.~Henrici, ``Bounds for iterates, inverses, spectral variation and fields of values of non-normal matrices,'' \emph{Numer.\ Math.} \textbf{4} (1962), 24--40.
+\bibitem{BermanPlemmons1994} A.~Berman and R.~J.~Plemmons, \emph{Nonnegative Matrices in the Mathematical Sciences}, SIAM, 1994.
+\end{thebibliography}
+
+\end{document}

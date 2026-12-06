@@ -1,0 +1,39 @@
+name: Verify Lean 4 & Zero-Float Log-Det, Loewner AHM, Maclaurin-Schur & Perron Certificates
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Lean 4.36.0
+        run: |
+          curl -sSfL https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o lean.tar.zst
+          tar --zstd -xf lean.tar.zst
+          echo "$PWD/lean-4.36.0-linux/bin" >> $GITHUB_PATH
+
+      - name: Compile Lean 4.36.0 & Audit 20 Theorems
+        run: |
+          lean --version
+          cd lean
+          lean -DwarningAsError=true -o LogDetLoewnerV2.olean LogDetLoewnerV2.lean
+          LEAN_PATH=. lean -DwarningAsError=true AuditAxioms.lean
+
+      - name: Install pytest
+        run: python3 -m pip install --upgrade pytest
+
+      - name: Run AST-Audited Zero-Float Verifier & 6/6 Red-Team Tests
+        run: |
+          python3 scripts/verify_logdet_loewner_v2.py
+          pytest -v tests/test_redteam.py
